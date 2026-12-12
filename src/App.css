@@ -16,8 +16,8 @@ body { margin: 0; background: #151515; color: #eee; font-family: system-ui, sans
   flex-direction: column;
   align-items: center;
   gap: 28px;
-  padding: 16px 12px 32px;
-  background: #151515;
+  padding: 16px 12px 96px; /* extra room so the fixed music bar never covers content */
+  background: #000000;
   -webkit-user-select: none;
   user-select: none;
 }
@@ -301,3 +301,61 @@ body { margin: 0; background: #151515; color: #eee; font-family: system-ui, sans
 .tray-actions button.btn-add { background: #3fae6a; color: #fff; }
 .tray-actions button:hover { transform: scale(1.1); }
 .tray-actions button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* ---------------- Music player (fixed bottom bar) ---------------- */
+
+.player {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+  background: rgba(0, 0, 0, 0.96);
+  border-top: 1px solid #333;
+  backdrop-filter: blur(6px);
+}
+
+.player button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: #000000;
+  color: #eee;
+  cursor: pointer;
+}
+.player button.player-main { background: #1713da; color: #fff; }
+.player button:hover:not(:disabled) { transform: scale(1.08); }
+.player button:disabled { opacity: 0.4; cursor: default; }
+.player button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.player-info {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 150px;
+  min-width: 0;
+  line-height: 1.25;
+}
+.player-title { font-size: 0.8rem; color: #eee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.player-time { font-size: 0.7rem; color: #999; font-variant-numeric: tabular-nums; }
+
+.player input[type="range"] { accent-color: #1713da; cursor: pointer; }
+.player-seek { flex: 1; min-width: 60px; }
+.player-vol { flex: none; width: 80px; }
+.player-vol-icon { flex: none; display: grid; color: #aaa; }
+
+@media (max-width: 600px) {
+  .player { gap: 6px; padding-left: 8px; padding-right: 8px; }
+  .player-info { flex-basis: 80px; }
+  .player-vol, .player-vol-icon { display: none; } /* phones use the device volume buttons */
+}
+
+/* repeat toggle: highlighted when on */
+.player button.toggle-on { color: #211ef5; box-shadow: inset 0 0 0 1.5px #211ef5; }

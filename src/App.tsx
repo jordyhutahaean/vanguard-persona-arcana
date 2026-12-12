@@ -154,6 +154,239 @@ const ICON_REST = "M21 12a9 9 0 1 1-3-6.7M21 4v5h-5"
 const ICON_ART = "M4 4h16v16H4zM4 15l5-5 5 5 3-3 3 3"
 const ICON_ADD = "M12 5v14M5 12h14"
 const ICON_CANCEL = "M6 6l12 12M18 6L6 18"
+const ICON_PLAY = "M7 4l13 8-13 8z"
+const ICON_PAUSE = "M8 5v14M16 5v14"
+const ICON_PREV = "M19 5L9 12l10 7zM5 5v14"
+const ICON_NEXT = "M5 5l10 7-10 7zM19 5v14"
+const ICON_VOLUME = "M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7"
+const ICON_MUSIC = "M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"
+const ICON_REPEAT = "M17 2l4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"
+
+/* ------------------------------------------------------------------ */
+/* Music player (fixed bar at the bottom of the screen)                */
+/* ------------------------------------------------------------------ */
+
+type Track = { title: string; src: string }
+
+// Put mp3 files in /public/music/ and list them here. Players can also add their own with the button.
+const PLAYLIST: Track[] = [
+   { title: "Aria of the Soul", src: "/music/02_Aria_of_the_Soul.mp3" },
+]
+// Try to start the first track automatically. Browsers block sound until the visitor
+// clicks/taps/presses a key once, so if blocked it starts on that first interaction.
+const AUTOPLAY = true
+
+const fmt = (s: number) =>
+  !isFinite(s) || s < 0 ? "0:00" : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`
+
+function MusicPlayer() {
+  const audioRef = useRef<HTMLAudioElement>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const blobUrls = useRef<string[]>([])
+  const wantPlay = useRef(false) // user intent, so tracks keep playing when the source changes
+
+  const [tracks, setTracks] = useState<Track[]>(PLAYLIST)
+  const [index, setIndex] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [time, setTime] = useState(0)
+  const [duration, setDuration] = useState(0)
+  const [volume, setVolume] = useState(0.7)
+  const [repeat, setRepeat] = useState(true) // on = loop the playlist (a single song loops itself)
+  const [error, setError] = useState<string | null>(null)
+
+  const track = tracks[index]
+
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.volume = volume
+  }, [volume])
+
+  // when the track changes, keep playing if the user was playing
+  useEffect(() => {
+    setError(null)
+    setTime(0)
+    if (wantPlay.current) audioRef.current?.play().catch(() => {})
+  }, [index, tracks])
+
+  // autoplay: try now; if the browser refuses, start on the first click / tap / key press
+  const [blocked, setBlocked] = useState(false)
+  useEffect(() => {
+    const a = audioRef.current
+    if (!AUTOPLAY || !a || tracks.length === 0) return
+    wantPlay.current = true
+
+    const cleanup = () => {
+      window.removeEventListener("click", start)
+      window.removeEventListener("keydown", start)
+    }
+    function start() {
+      a!.play().then(() => {
+        setBlocked(false)
+        cleanup()
+      }).catch(() => {})
+    }
+
+    a.play().catch(() => {
+      setBlocked(true)
+      window.addEventListener("click", start)
+      window.addEventListener("keydown", start)
+    })
+    return cleanup
+  }, [])
+
+  useEffect(() => () => blobUrls.current.forEach((u) => URL.revokeObjectURL(u)), [])
+
+  const toggle = async () => {
+    const a = audioRef.current
+    if (!a || !track) return
+    if (a.paused) {
+      wantPlay.current = true
+      try {
+        await a.play()
+      } catch {
+        setError("Couldn't start playback")
+      }
+    } else {
+      wantPlay.current = false
+      a.pause()
+    }
+  }
+
+  const restart = () => {
+    const a = audioRef.current
+    if (!a) return
+    a.currentTime = 0
+    if (wantPlay.current) a.play().catch(() => {})
+  }
+
+  const next = () => (tracks.length <= 1 ? restart() : setIndex((i) => (i + 1) % tracks.length))
+  const prev = () => {
+    if (tracks.length <= 1 || time > 3) return restart() // first press restarts the song
+    setIndex((i) => (i - 1 + tracks.length) % tracks.length)
+  }
+
+  // what happens when a song finishes
+  const handleEnded = () => {
+    if (!repeat && index === tracks.length - 1) {
+      wantPlay.current = false // repeat is off and this was the last track: stop
+      return
+    }
+    next() // otherwise go on (wraps to the first track, or restarts a single track)
+  }
+
+  // work out WHY a track failed, so the bar can say something useful
+  const diagnose = async (t: Track | undefined) => {
+    if (!t) return
+    if (t.src.startsWith("blob:")) {
+      setError("Can't play this file. Is it a valid mp3?")
+      return
+    }
+    try {
+      const r = await fetch(t.src, { method: "HEAD" })
+      const type = r.headers.get("content-type") ?? ""
+      if (!r.ok) setError(`Not found (${r.status}): ${t.src}`)
+      else if (type.includes("text/html")) setError(`Not found: ${t.src}. Check public/music.`)
+      else setError(`Can't play ${t.src} (${type || "unknown type"})`)
+    } catch {
+      setError(`Couldn't reach ${t.src}`)
+    }
+  }
+
+  const addFiles = (files: FileList | null) => {
+    if (!files?.length) return
+    const added = Array.from(files)
+      .filter((f) => f.type.startsWith("audio/") || /\.mp3$/i.test(f.name))
+      .map((f) => {
+        const src = URL.createObjectURL(f)
+        blobUrls.current.push(src)
+        return { title: f.name.replace(/\.[^.]+$/, ""), src }
+      })
+    if (added.length) setTracks((t) => [...t, ...added])
+  }
+
+  return (
+    <div className="player" role="region" aria-label="Music player">
+      <audio
+        ref={audioRef}
+        src={track?.src}
+        preload="metadata"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+        onLoadedData={() => setError(null)}
+        onEnded={handleEnded}
+        onError={() => diagnose(track)}
+      />
+
+      <button aria-label="Previous track" onClick={prev} disabled={!track}><Icon d={ICON_PREV} /></button>
+      <button className="player-main" aria-label={playing ? "Pause" : "Play"} onClick={toggle} disabled={!track}>
+        <Icon d={playing ? ICON_PAUSE : ICON_PLAY} />
+      </button>
+      <button aria-label="Next track" onClick={next} disabled={!track}><Icon d={ICON_NEXT} /></button>
+      <button
+        className={repeat ? "toggle-on" : ""}
+        aria-label="Repeat"
+        aria-pressed={repeat}
+        title={repeat ? "Repeat: on" : "Repeat: off"}
+        onClick={() => setRepeat((r) => !r)}
+      >
+        <Icon d={ICON_REPEAT} />
+      </button>
+
+      <div className="player-info">
+        <span className="player-title" title={error ?? track?.title}>
+          {!track
+            ? "No tracks yet"
+            : error ?? (blocked && !playing ? "Tap anywhere to start music" : track.title)}
+        </span>
+        <span className="player-time">{fmt(time)} / {fmt(duration)}</span>
+      </div>
+
+      <input
+        className="player-seek"
+        type="range"
+        aria-label="Seek"
+        min={0}
+        max={duration || 0}
+        step={0.1}
+        value={Math.min(time, duration || 0)}
+        disabled={!track}
+        onChange={(e) => {
+          const t = Number(e.target.value)
+          setTime(t)
+          if (audioRef.current) audioRef.current.currentTime = t
+        }}
+      />
+
+      <span className="player-vol-icon"><Icon d={ICON_VOLUME} /></span>
+      <input
+        className="player-vol"
+        type="range"
+        aria-label="Volume"
+        min={0}
+        max={1}
+        step={0.01}
+        value={volume}
+        onChange={(e) => setVolume(Number(e.target.value))}
+      />
+
+      <button aria-label="Add mp3 files" title="Add mp3 files" onClick={() => fileRef.current?.click()}>
+        <Icon d={ICON_MUSIC} />
+      </button>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="audio/mpeg,audio/*,.mp3"
+        multiple
+        hidden
+        onChange={(e) => {
+          addFiles(e.target.files)
+          e.target.value = "" // lets the same file be picked again
+        }}
+      />
+    </div>
+  )
+}
 
 /* ------------------------------------------------------------------ */
 /* App                                                                 */
@@ -554,6 +787,8 @@ function App() {
           })}
         </div>
       </section>
+
+      <MusicPlayer />
 
       {/* -------------------------- DRAG GHOST ------------------------ */}
       {drag && (
