@@ -1,0 +1,132 @@
+/* Persona 5 style hover:
+   a jagged paper-cutout shape appears behind the option and keeps snapping
+   between a few shapes / tilts at a low frame rate (steps), and the label jitters.
+
+   Use:  <button className="p5-hover">Option</button>
+   Don't combine with .wiggle on the same element (both animate `scale`).
+
+   Colors (override per element or globally):
+     --jag-a    back shape   (default red)
+     --jag-b    front shape  (default black)
+     --jag-text label colour on hover (default white)
+   Velvet Room colours: add the class "jag-blue" next to "p5-hover".
+*/
+
+.p5-hover {
+  position: relative;
+  isolation: isolate; /* keeps the shapes behind the label but above the page */
+}
+
+.p5-hover::before,
+.p5-hover::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* back shape: bigger, red */
+.p5-hover::before {
+  inset: -9px -14px;
+  background: var(--jag-a, #e60012);
+}
+
+/* front shape: smaller, black, out of sync with the back one */
+.p5-hover::after {
+  inset: -4px -8px;
+  background: var(--jag-b, #000);
+}
+
+.p5-hover:hover,
+.p5-hover:focus-visible,
+.p5-hover:active {
+  color: var(--jag-text, #fff);
+  animation: p5-text 0.42s steps(1) infinite;
+}
+
+.p5-hover:hover::before,
+.p5-hover:focus-visible::before,
+.p5-hover:active::before {
+  opacity: 1;
+  animation: p5-jag-a 0.48s steps(1) infinite;
+}
+
+.p5-hover:hover::after,
+.p5-hover:focus-visible::after,
+.p5-hover:active::after {
+  opacity: 1;
+  animation: p5-jag-b 0.36s steps(1) infinite;
+}
+
+/* every other / every third element moves differently so a row of options isn't in sync */
+.p5-hover:nth-child(2n):hover::before { animation-direction: reverse; animation-duration: 0.55s; }
+.p5-hover:nth-child(3n):hover::after  { animation-direction: reverse; animation-duration: 0.31s; }
+
+/* ---- back shape: three jagged outlines, tilts and offsets ---- */
+@keyframes p5-jag-a {
+  0% {
+    clip-path: polygon(0% 18%, 22% 0%, 48% 12%, 74% 0%, 100% 16%, 94% 52%, 100% 86%, 72% 100%, 46% 88%, 24% 100%, 0% 84%, 6% 50%);
+    rotate: -2.5deg; translate: 0 0;
+  }
+  33% {
+    clip-path: polygon(4% 10%, 26% 4%, 52% 0%, 78% 10%, 96% 0%, 100% 48%, 95% 100%, 70% 92%, 44% 100%, 20% 90%, 3% 100%, 0% 46%);
+    rotate: 1.8deg; translate: 3px -2px;
+  }
+  66% {
+    clip-path: polygon(0% 4%, 20% 14%, 46% 0%, 72% 14%, 98% 4%, 95% 46%, 100% 82%, 78% 94%, 50% 100%, 26% 86%, 2% 96%, 7% 54%);
+    rotate: -1deg; translate: -3px 2px;
+  }
+  100% {
+    clip-path: polygon(0% 18%, 22% 0%, 48% 12%, 74% 0%, 100% 16%, 94% 52%, 100% 86%, 72% 100%, 46% 88%, 24% 100%, 0% 84%, 6% 50%);
+    rotate: -2.5deg; translate: 0 0;
+  }
+}
+
+/* ---- front shape: three other outlines, opposite tilt ---- */
+@keyframes p5-jag-b {
+  0% {
+    clip-path: polygon(2% 0%, 30% 12%, 56% 2%, 82% 12%, 100% 0%, 98% 60%, 92% 100%, 66% 88%, 40% 100%, 14% 90%, 0% 100%, 5% 40%);
+    rotate: 2deg; translate: 2px 2px;
+  }
+  33% {
+    clip-path: polygon(0% 14%, 24% 2%, 50% 14%, 76% 0%, 100% 10%, 96% 44%, 100% 92%, 74% 100%, 48% 90%, 22% 100%, 4% 88%, 0% 52%);
+    rotate: -2deg; translate: -2px 0;
+  }
+  66% {
+    clip-path: polygon(6% 0%, 28% 10%, 54% 0%, 80% 12%, 98% 4%, 100% 50%, 94% 96%, 68% 100%, 42% 92%, 18% 100%, 0% 94%, 2% 44%);
+    rotate: 1deg; translate: 1px -2px;
+  }
+  100% {
+    clip-path: polygon(2% 0%, 30% 12%, 56% 2%, 82% 12%, 100% 0%, 98% 60%, 92% 100%, 66% 88%, 40% 100%, 14% 90%, 0% 100%, 5% 40%);
+    rotate: 2deg; translate: 2px 2px;
+  }
+}
+
+/* ---- the label itself shakes a little ---- */
+@keyframes p5-text {
+  0%   { scale: 1.06 1;    rotate: -1.5deg; }
+  25%  { scale: 1 1.06;    rotate: 1deg; }
+  50%  { scale: 1.08 0.97; rotate: -0.5deg; }
+  75%  { scale: 0.98 1.05; rotate: 1.5deg; }
+  100% { scale: 1.06 1;    rotate: -1.5deg; }
+}
+
+/* ---- Velvet Room colours ---- */
+.p5-hover.jag-blue {
+  --jag-a: #2f7bff;
+  --jag-b: #040a1c;
+  --jag-text: #dff3ff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p5-hover:hover,
+  .p5-hover:focus-visible,
+  .p5-hover:active,
+  .p5-hover:hover::before,
+  .p5-hover:hover::after,
+  .p5-hover:focus-visible::before,
+  .p5-hover:focus-visible::after,
+  .p5-hover:active::before,
+  .p5-hover:active::after { animation: none; }
+}

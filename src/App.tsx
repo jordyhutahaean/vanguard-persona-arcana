@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import type { CSSProperties } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import "./App.css"
+import Fireflies from "./Fireflies"
+import "./p5hover.css"
 
 /* ------------------------------------------------------------------ */
 /* Rules / constants                                                   */
@@ -562,7 +564,7 @@ function App() {
         if (!t.closest("[data-zone-card]")) setSelected(null)
         if (!t.closest("[data-tray-card]")) setTrayPick(null)
       }}
-    >
+    > <Fireflies />
       {/* ------------------------- ORDER ZONE ------------------------- */}
       <section className="zone-wrap">
         <div className="zone-head">
@@ -643,10 +645,11 @@ function App() {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
               >
-                <button aria-label="Delete card" onClick={() => remove(selCard.uid)}>
+                <button className="Wiggle" aria-label="Delete card" onClick={() => remove(selCard.uid)}>
                   <Icon d={ICON_TRASH} />
                 </button>
                 <button
+                  className="Wiggle"
                   aria-label={selCard.rested ? "Stand card" : "Rest card"}
                   onClick={() => patch(selCard.uid, { rested: !selCard.rested })}
                 >

@@ -1,0 +1,41 @@
+/* Velvet Room fireflies */
+
+.fireflies {
+  position: fixed;
+  inset: 0;
+  z-index: 1; /* behind the app. Needs .app / body backgrounds to be transparent-ish */
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.fireflies span {
+  position: absolute;
+  bottom: -24px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #e8f6ff 0%, #8fd0ff 45%, transparent 72%);
+  box-shadow: 0 0 10px 3px rgba(143, 208, 255, 0.6);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: vr-rise linear infinite;
+}
+
+/* every 5th light is gold, like the trim of the room */
+.fireflies span:nth-child(5n) {
+  background: radial-gradient(circle, #fff3d0 0%, #d8b765 45%, transparent 72%);
+  box-shadow: 0 0 10px 3px rgba(216, 183, 101, 0.55);
+}
+
+/* rises, sways left and right, and flickers on the way */
+@keyframes vr-rise {
+  0%   { transform: translate(0, 0);                                  opacity: 0; }
+  8%   {                                                              opacity: 0.9; }
+  20%  { transform: translate(calc(var(--drift) * 0.6), -22vh);       opacity: 0.35; }
+  35%  { transform: translate(calc(var(--drift) * -0.3), -40vh);      opacity: 0.95; }
+  55%  { transform: translate(calc(var(--drift) * 0.5), -62vh);       opacity: 0.4; }
+  75%  { transform: translate(calc(var(--drift) * -0.2), -86vh);      opacity: 0.85; }
+  100% { transform: translate(var(--drift), -112vh);                  opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fireflies { display: none; }
+}
